@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useSnackbar } from "notistack";
+import { useSocket } from "../context/SocketContext";
 import {
   Box,
   Button,
@@ -64,6 +65,7 @@ type DialogMode = "view" | "add" | "edit" | null;
 
 export default function Scorecards() {
   const { enqueueSnackbar } = useSnackbar();
+  const { socket } = useSocket();
   const [scorecards, setScorecards] = useState<Scorecard[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -108,6 +110,45 @@ export default function Scorecards() {
     fetchScorecards();
     fetchDropdowns();
   }, []);
+
+  // Socket listener for live updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleScorecardUpdate = (update: any) => {
+      const { type, data } = update;
+
+      setScorecards(prevScorecards => {
+        switch (type) {
+          case 'create':
+            return [...prevScorecards, data];
+          case 'update':
+            return prevScorecards.map(sc =>
+              sc._id === data._id ? data : sc
+            );
+          case 'delete':
+            return prevScorecards.filter(sc => sc._id !== data._id);
+          default:
+            return prevScorecards;
+        }
+      });
+
+      // Show notification for updates
+      if (type === 'update') {
+        enqueueSnackbar('Scorecard updated in real-time!', { variant: 'info' });
+      } else if (type === 'create') {
+        enqueueSnackbar('New scorecard added!', { variant: 'success' });
+      } else if (type === 'delete') {
+        enqueueSnackbar('Scorecard deleted!', { variant: 'warning' });
+      }
+    };
+
+    socket.on('scorecardUpdate', handleScorecardUpdate);
+
+    return () => {
+      socket.off('scorecardUpdate', handleScorecardUpdate);
+    };
+  }, [socket, enqueueSnackbar]);
 
   const getName = (ref: any, field = "teamName") => {
     if (!ref) return "-";
@@ -172,7 +213,7 @@ export default function Scorecards() {
         enqueueSnackbar("Scorecard updated successfully", { variant: "success" });
       }
       handleClose();
-      fetchScorecards();
+      // No need to fetchScorecards() here - socket will handle the update
     } catch (error) {
       enqueueSnackbar("Failed to save scorecard", { variant: "error" });
     }
@@ -183,7 +224,7 @@ export default function Scorecards() {
     try {
       await api.delete(`/scorecards/${deleteId}`);
       enqueueSnackbar("Scorecard deleted successfully", { variant: "success" });
-      fetchScorecards();
+      // No need to fetchScorecards() here - socket will handle the update
     } catch (error) {
       enqueueSnackbar("Failed to delete scorecard", { variant: "error" });
     } finally {

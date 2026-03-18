@@ -50,6 +50,9 @@ interface Match {
   teamB: Team | string;
   overs: number;
   status: string;
+  scheduledAt?: string | null;
+  venue?: string;
+  matchNote?: string;
   tossWinner: Team | string | null;
   battingTeam: Team | string | null;
   bowlingTeam: Team | string | null;
@@ -68,8 +71,27 @@ export default function Matches() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     tournamentId: "", teamA: "", teamB: "", overs: "",
-    status: "upcoming", tossWinner: "", battingTeam: "", bowlingTeam: "",
+    status: "upcoming", scheduledAt: "", venue: "", matchNote: "", tossWinner: "", battingTeam: "", bowlingTeam: "",
   });
+
+  const toDateTimeInput = (value?: string | null) => {
+    if (!value) return "";
+
+    const date = new Date(value);
+    const offset = date.getTimezoneOffset() * 60000;
+    return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+  };
+
+  const formatSchedule = (value?: string | null) => {
+    if (!value) return "TBD";
+
+    return new Date(value).toLocaleString(undefined, {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  };
 
   const fetchMatches = async () => {
     try {
@@ -123,6 +145,9 @@ export default function Matches() {
         teamB: getId(match.teamB),
         overs: String(match.overs),
         status: match.status || "upcoming",
+        scheduledAt: toDateTimeInput(match.scheduledAt),
+        venue: match.venue || "",
+        matchNote: match.matchNote || "",
         tossWinner: getId(match.tossWinner),
         battingTeam: getId(match.battingTeam),
         bowlingTeam: getId(match.bowlingTeam),
@@ -131,7 +156,7 @@ export default function Matches() {
       setSelectedMatch(null);
       setFormData({
         tournamentId: "", teamA: "", teamB: "", overs: "",
-        status: "upcoming", tossWinner: "", battingTeam: "", bowlingTeam: "",
+        status: "upcoming", scheduledAt: "", venue: "", matchNote: "", tossWinner: "", battingTeam: "", bowlingTeam: "",
       });
     }
   };
@@ -143,7 +168,11 @@ export default function Matches() {
 
   const handleSave = async () => {
     try {
-      const payload = { ...formData, overs: Number(formData.overs) };
+      const payload = {
+        ...formData,
+        overs: Number(formData.overs),
+        scheduledAt: formData.scheduledAt ? new Date(formData.scheduledAt).toISOString() : null,
+      };
       if (dialogMode === "add") {
         await api.post("/matches", payload);
         enqueueSnackbar("Match added successfully", { variant: "success" });
@@ -196,6 +225,8 @@ export default function Matches() {
               <TableRow>
                 <TableCell>Tournament</TableCell>
                 <TableCell>Team A vs Team B</TableCell>
+                <TableCell>Schedule</TableCell>
+                <TableCell>Venue</TableCell>
                 <TableCell>Overs</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Toss Winner</TableCell>
@@ -207,6 +238,8 @@ export default function Matches() {
                 <TableRow key={match._id} hover>
                   <TableCell>{getName(match.tournamentId)}</TableCell>
                   <TableCell>{getName(match.teamA)} vs {getName(match.teamB)}</TableCell>
+                  <TableCell>{formatSchedule(match.scheduledAt)}</TableCell>
+                  <TableCell>{match.venue || "-"}</TableCell>
                   <TableCell>{match.overs}</TableCell>
                   <TableCell>
                     <StatusChip status={match.status} />
@@ -289,6 +322,22 @@ export default function Matches() {
               disabled={dialogMode === "view"}
               fullWidth
             />
+            <TextField
+              label="Scheduled At"
+              type="datetime-local"
+              value={formData.scheduledAt}
+              onChange={(e) => setFormData({ ...formData, scheduledAt: e.target.value })}
+              disabled={dialogMode === "view"}
+              fullWidth
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Venue"
+              value={formData.venue}
+              onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
+              disabled={dialogMode === "view"}
+              fullWidth
+            />
             <FormControl fullWidth disabled={dialogMode === "view"}>
               <InputLabel>Status</InputLabel>
               <Select
@@ -301,6 +350,16 @@ export default function Matches() {
                 <MenuItem value="completed">Completed</MenuItem>
               </Select>
             </FormControl>
+            <TextField
+              label="Match Note"
+              value={formData.matchNote}
+              onChange={(e) => setFormData({ ...formData, matchNote: e.target.value })}
+              disabled={dialogMode === "view"}
+              fullWidth
+              multiline
+              minRows={2}
+              placeholder="Example: Warriors need 38 off 24 balls"
+            />
             <FormControl fullWidth disabled={dialogMode === "view"}>
               <InputLabel>Toss Winner</InputLabel>
               <Select

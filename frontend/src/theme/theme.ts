@@ -36,16 +36,19 @@ const theme = createTheme({
     },
   },
   typography: {
-    fontFamily: "'Inter', 'Roboto', 'Helvetica', 'Arial', sans-serif",
+    fontFamily: "'Manrope', 'Segoe UI', sans-serif",
     h4: {
       fontWeight: 700,
       fontSize: "1.75rem",
+      fontFamily: "'Barlow Semi Condensed', 'Manrope', sans-serif",
     },
     h5: {
       fontWeight: 600,
+      fontFamily: "'Barlow Semi Condensed', 'Manrope', sans-serif",
     },
     h6: {
       fontWeight: 600,
+      fontFamily: "'Barlow Semi Condensed', 'Manrope', sans-serif",
     },
     subtitle1: {
       fontWeight: 500,

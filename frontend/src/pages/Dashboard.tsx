@@ -3,86 +3,81 @@ import {
   Box,
   Card,
   CardContent,
-  Chip,
   Grid,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
   Skeleton,
   Typography,
 } from "@mui/material";
-import PeopleIcon from "@mui/icons-material/People";
 import GroupsIcon from "@mui/icons-material/Groups";
 import PersonIcon from "@mui/icons-material/Person";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import SportsCricketIcon from "@mui/icons-material/SportsCricket";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
-import api from "../services/api";
+import EventAvailableIcon from "@mui/icons-material/EventAvailable";
+import { useSocket } from "../context/SocketContext";
+import MatchSummaryCard from "../components/MatchSummaryCard";
+import { fetchPublicOverview } from "../services/publicApi";
+import type { PublicOverview } from "../types/public";
 
-interface Stats {
-  users: number;
-  teams: number;
-  players: number;
-  tournaments: number;
-  matches: number;
-  liveMatches: any[];
-}
-
-const statCards = (stats: Stats) => [
-  { title: "Total Users", value: stats.users, icon: <PeopleIcon />, color: "#1976d2", bg: "#E3F2FD" },
-  { title: "Teams", value: stats.teams, icon: <GroupsIcon />, color: "#1B5E20", bg: "#E8F5E9" },
-  { title: "Players", value: stats.players, icon: <PersonIcon />, color: "#E65100", bg: "#FFF3E0" },
-  { title: "Tournaments", value: stats.tournaments, icon: <EmojiEventsIcon />, color: "#7B1FA2", bg: "#F3E5F5" },
-  { title: "Total Matches", value: stats.matches, icon: <SportsCricketIcon />, color: "#C62828", bg: "#FFEBEE" },
-  { title: "Live Now", value: stats.liveMatches.length, icon: <FiberManualRecordIcon />, color: "#D32F2F", bg: "#FFCDD2" },
+const statCards = (overview: PublicOverview | null) => [
+  { title: "Teams", value: overview?.stats.teams ?? 0, icon: <GroupsIcon />, color: "#1B5E20", bg: "#E8F5E9" },
+  { title: "Players", value: overview?.stats.players ?? 0, icon: <PersonIcon />, color: "#E65100", bg: "#FFF3E0" },
+  { title: "Tournaments", value: overview?.stats.tournaments ?? 0, icon: <EmojiEventsIcon />, color: "#8C6A00", bg: "#FFF8E1" },
+  { title: "Matches", value: overview?.stats.totalMatches ?? 0, icon: <SportsCricketIcon />, color: "#1565C0", bg: "#E3F2FD" },
+  { title: "Live", value: overview?.stats.liveMatches ?? 0, icon: <FiberManualRecordIcon />, color: "#C62828", bg: "#FFEBEE" },
+  { title: "Upcoming", value: overview?.stats.upcomingMatches ?? 0, icon: <EventAvailableIcon />, color: "#6D4C41", bg: "#EFEBE9" },
 ];
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<Stats>({
-    users: 0, teams: 0, players: 0, tournaments: 0, matches: 0, liveMatches: [],
-  });
+  const { socket } = useSocket();
+  const [overview, setOverview] = useState<PublicOverview | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchStats = async () => {
+    const loadOverview = async () => {
       try {
-        const [users, teams, players, tournaments, matches]: any[] = await Promise.all([
-          api.get("/users"),
-          api.get("/teams"),
-          api.get("/players"),
-          api.get("/tournaments"),
-          api.get("/matches"),
-        ]);
-        const matchList = matches.data.data || [];
-        setStats({
-          users: users.data.data?.length || 0,
-          teams: teams.data.data?.length || 0,
-          players: players.data.data?.length || 0,
-          tournaments: tournaments.data.data?.length || 0,
-          matches: matchList.length,
-          liveMatches: matchList.filter((m: any) => m.status === "live"),
-        });
+        setOverview(await fetchPublicOverview());
       } catch {
-        // silently fail
+        setOverview(null);
       } finally {
         setLoading(false);
       }
     };
-    fetchStats();
+
+    loadOverview();
   }, []);
+
+  useEffect(() => {
+    if (!socket) {
+      return;
+    }
+
+    const refreshOverview = async () => {
+      setOverview(await fetchPublicOverview());
+    };
+
+    socket.on("scorecardUpdate", refreshOverview);
+    socket.on("ballUpdate", refreshOverview);
+
+    return () => {
+      socket.off("scorecardUpdate", refreshOverview);
+      socket.off("ballUpdate", refreshOverview);
+    };
+  }, [socket]);
+
+  const liveMatches = overview?.liveMatches ?? [];
+  const upcomingMatches = overview?.upcomingMatches ?? [];
 
   return (
     <Box>
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4">Dashboard</Typography>
+        <Typography variant="h4">Admin Matchroom</Typography>
         <Typography variant="body2" color="text.secondary">
-          Welcome to Village Cricket Scorer
+          Operate the public cricket app from one place, with live score visibility and tournament coverage.
         </Typography>
       </Box>
 
       <Grid container spacing={2.5}>
-        {statCards(stats).map((stat) => (
+        {statCards(overview).map((stat) => (
           <Grid size={{ xs: 6, sm: 4, md: 2 }} key={stat.title}>
             {loading ? (
               <Skeleton variant="rounded" height={120} sx={{ borderRadius: 4 }} />
@@ -118,41 +113,59 @@ export default function Dashboard() {
         ))}
       </Grid>
 
-      {stats.liveMatches.length > 0 && (
-        <Card sx={{ mt: 3 }}>
-          <CardContent>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-              <FiberManualRecordIcon sx={{ color: "error.main", fontSize: 14, animation: "pulse 1.5s infinite" }} />
-              <Typography variant="h6">Live Matches</Typography>
-            </Box>
-            <List disablePadding>
-              {stats.liveMatches.map((match: any) => {
-                const teamA = typeof match.teamA === "object" ? match.teamA.teamName : "Team A";
-                const teamB = typeof match.teamB === "object" ? match.teamB.teamName : "Team B";
-                return (
-                  <ListItem key={match._id} sx={{ px: 0 }}>
-                    <ListItemIcon sx={{ minWidth: 36 }}>
-                      <SportsCricketIcon color="primary" fontSize="small" />
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={`${teamA} vs ${teamB}`}
-                      secondary={`${match.overs} overs`}
-                    />
-                    <Chip label="LIVE" color="error" size="small" variant="outlined" />
-                  </ListItem>
-                );
-              })}
-            </List>
-          </CardContent>
-        </Card>
-      )}
+      <Grid container spacing={2.5} sx={{ mt: 0.5 }}>
+        <Grid size={{ xs: 12, xl: 8 }}>
+          <Card sx={{ p: { xs: 2, md: 3 } }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Live control room
+            </Typography>
+            <Grid container spacing={2}>
+              {loading
+                ? Array.from({ length: 2 }).map((_, index) => (
+                <Grid size={{ xs: 12, md: 6 }} key={index}>
+                  <Skeleton variant="rounded" height={280} sx={{ borderRadius: 4 }} />
+                </Grid>
+                  ))
+                : liveMatches.slice(0, 2).map((match) => (
+                <Grid size={{ xs: 12, md: 6 }} key={match._id}>
+                  <MatchSummaryCard match={match} highlight />
+                </Grid>
+                  ))}
+              {!loading && liveMatches.length === 0 && (
+                <Box sx={{ px: 1, py: 4 }}>
+                  <Typography variant="body1" fontWeight={700}>
+                    No live matches right now
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Start a live match from the admin tables and it will appear here instantly.
+                  </Typography>
+                </Box>
+              )}
+            </Grid>
+          </Card>
+        </Grid>
 
-      <style>{`
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.3; }
-        }
-      `}</style>
+        <Grid size={{ xs: 12, xl: 4 }}>
+          <Card sx={{ p: { xs: 2, md: 3 }, height: "100%" }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Upcoming queue
+            </Typography>
+            <Grid container spacing={2}>
+              {loading
+                ? Array.from({ length: 2 }).map((_, index) => (
+                <Grid size={{ xs: 12 }} key={index}>
+                  <Skeleton variant="rounded" height={220} sx={{ borderRadius: 4 }} />
+                </Grid>
+                  ))
+                : upcomingMatches.slice(0, 2).map((match) => (
+                <Grid size={{ xs: 12 }} key={match._id}>
+                  <MatchSummaryCard match={match} />
+                </Grid>
+                  ))}
+            </Grid>
+          </Card>
+        </Grid>
+      </Grid>
     </Box>
   );
 }

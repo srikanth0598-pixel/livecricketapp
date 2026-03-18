@@ -4,6 +4,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { CssBaseline } from "@mui/material";
 import { SnackbarProvider } from "notistack";
 import { AuthProvider } from "./context/AuthContext";
+import { SocketProvider } from "./context/SocketContext";
 import theme from "./theme/theme";
 import App from "./App";
 
@@ -17,7 +18,9 @@ createRoot(document.getElementById("root")!).render(
         autoHideDuration={3000}
       >
         <AuthProvider>
-          <App />
+          <SocketProvider>
+            <App />
+          </SocketProvider>
         </AuthProvider>
       </SnackbarProvider>
     </ThemeProvider>

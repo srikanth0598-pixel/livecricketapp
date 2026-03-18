@@ -29,6 +29,7 @@ import SportsCricketIcon from "@mui/icons-material/SportsCricket";
 import ScoreboardIcon from "@mui/icons-material/Scoreboard";
 import TimelineIcon from "@mui/icons-material/Timeline";
 import LogoutIcon from "@mui/icons-material/Logout";
+import LaunchIcon from "@mui/icons-material/Launch";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -38,24 +39,24 @@ const navSections = [
   {
     title: "Main",
     items: [
-      { text: "Dashboard", icon: <DashboardIcon />, path: "/" },
+      { text: "Dashboard", icon: <DashboardIcon />, path: "/admin" },
     ],
   },
   {
     title: "Management",
     items: [
-      { text: "Users", icon: <PeopleIcon />, path: "/users" },
-      { text: "Teams", icon: <GroupsIcon />, path: "/teams" },
-      { text: "Players", icon: <PersonIcon />, path: "/players" },
+      { text: "Users", icon: <PeopleIcon />, path: "/admin/users" },
+      { text: "Teams", icon: <GroupsIcon />, path: "/admin/teams" },
+      { text: "Players", icon: <PersonIcon />, path: "/admin/players" },
     ],
   },
   {
     title: "Cricket",
     items: [
-      { text: "Tournaments", icon: <EmojiEventsIcon />, path: "/tournaments" },
-      { text: "Matches", icon: <SportsCricketIcon />, path: "/matches" },
-      { text: "Scorecards", icon: <ScoreboardIcon />, path: "/scorecards" },
-      { text: "Ball by Ball", icon: <TimelineIcon />, path: "/balls" },
+      { text: "Tournaments", icon: <EmojiEventsIcon />, path: "/admin/tournaments" },
+      { text: "Matches", icon: <SportsCricketIcon />, path: "/admin/matches" },
+      { text: "Scorecards", icon: <ScoreboardIcon />, path: "/admin/scorecards" },
+      { text: "Ball by Ball", icon: <TimelineIcon />, path: "/admin/balls" },
     ],
   },
 ];
@@ -68,13 +69,15 @@ export default function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const isRouteActive = (path: string) =>
+    path === "/admin" ? location.pathname === path : location.pathname.startsWith(path);
 
   const handleDrawerToggle = () => setMobileOpen(!mobileOpen);
 
   const handleLogout = () => {
     setAnchorEl(null);
     logout();
-    navigate("/login");
+    navigate("/admin/login");
   };
 
   const drawerContent = (
@@ -96,10 +99,10 @@ export default function MainLayout() {
         </Box>
         <Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-            Cricket Scorer
+            ScoreArena Admin
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Village Edition
+            Match operations portal
           </Typography>
         </Box>
       </Box>
@@ -117,7 +120,7 @@ export default function MainLayout() {
               {section.items.map((item) => (
                 <ListItem key={item.text} disablePadding>
                   <ListItemButton
-                    selected={location.pathname === item.path}
+                    selected={isRouteActive(item.path)}
                     onClick={() => {
                       navigate(item.path);
                       if (isMobile) setMobileOpen(false);
@@ -127,7 +130,7 @@ export default function MainLayout() {
                     <ListItemIcon sx={{ minWidth: 40 }}>{item.icon}</ListItemIcon>
                     <ListItemText
                       primary={item.text}
-                      slotProps={{ primary: { fontSize: "0.9rem", fontWeight: location.pathname === item.path ? 600 : 400 } }}
+                      slotProps={{ primary: { fontSize: "0.9rem", fontWeight: isRouteActive(item.path) ? 600 : 400 } }}
                     />
                   </ListItemButton>
                 </ListItem>
@@ -160,6 +163,9 @@ export default function MainLayout() {
           )}
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <IconButton onClick={() => navigate("/")} sx={{ display: { xs: "none", sm: "inline-flex" } }}>
+              <LaunchIcon />
+            </IconButton>
             <Box sx={{ textAlign: "right", display: { xs: "none", sm: "block" } }}>
               <Typography variant="subtitle2" sx={{ lineHeight: 1.2 }}>
                 {user?.name || "Guest"}
